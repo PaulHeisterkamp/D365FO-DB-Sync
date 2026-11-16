@@ -294,7 +294,7 @@ The in-memory routes load the whole fetch into a DataTable (`TableInfo.CachedDat
 - optimized mode (both saved timestamps present) → never (INCREMENTAL only loads RecId + SysRowVersion control data)
 - **RecId strategy copying the whole table** (`RecordsToCopy >= Tier2RowCount`) without saved timestamps → yes: the standard route ends with AxDB = fetched set (TRUNCATE, or delta incl. `DELETE … RecId < MinRecId`). A saved MaxRecId does not matter (it only marks rows unchanged in the delta comparison)
 - everything else (newest-N RecId copies of a larger table, SQL strategies without `-truncate`) → never
-- and in every "yes" case only when the expected data is large: **`MinRowsToStream` = 1,000,000 rows or `MinSizeMBToStream` = 500 MB**. Expected rows = `MIN(RecordsToCopy, Tier2RowCount)` for RecId, `Tier2RowCount` for SQL/System (a custom query can return the whole table); expected MB = `BytesPerRow` × expected rows / 1e6 (same measure as **Est Size(MB)**: reserved pages incl. indexes). Smaller tables keep the in-memory route.
+- and in every "yes" case only when the expected data is large: **`MinRowsToStream` = 50,000 rows or `MinSizeMBToStream` = 100 MB** (originally 1,000,000 / 500 MB for memory; lowered because the in-memory route bulk-inserts with all nonclustered indexes enabled: on a saturated Standard SSD a 500,000-row Force-truncate table took 15–60 min in memory vs 3–8 min streamed incl. index rebuild). Expected rows = `MIN(RecordsToCopy, Tier2RowCount)` for RecId, `Tier2RowCount` for SQL/System (a custom query can return the whole table); expected MB = `BytesPerRow` × expected rows / 1e6 (same measure as **Est Size(MB)**: reserved pages incl. indexes). Smaller tables keep the in-memory route.
 
 **Routing** (`CopyOrchestrator.ProcessSingleTableAsync`): System (large → STREAM, else System mode) → KEEP → **STREAM** → UseTruncate → optimized → standard.
 
@@ -711,7 +711,7 @@ Used for tables without SysRowVersion OR when optimization not available:
 - Command timeout: Tier2 default 600 seconds, AxDB default 0 (unlimited)
 
 ### Memory & Performance
-- Memory usage: Significantly reduced with merged workflow (only N tables in memory where N = parallel workers). An in-memory table costs roughly 2.4x its Tier2 size; large whole-table / TRUNCATE / System copies take the [STREAM route](#stream-mode-large-tables) and use a flat few MB regardless of size (thresholds: `StreamModeRules.MinRowsToStream` 1,000,000 rows / `MinSizeMBToStream` 500 MB)
+- Memory usage: Significantly reduced with merged workflow (only N tables in memory where N = parallel workers). An in-memory table costs roughly 2.4x its Tier2 size; large whole-table / TRUNCATE / System copies take the [STREAM route](#stream-mode-large-tables) and use a flat few MB regardless of size (thresholds: `StreamModeRules.MinRowsToStream` 50,000 rows / `MinSizeMBToStream` 100 MB)
 - Control queries for optimization: ~1KB per 1000 records vs ~100MB for full data
 - UI updates: Table list refreshes every 3 seconds during execution, status line updates per table completion
 - SQLDICTIONARY caching provides 10-20x speedup over individual metadata queries

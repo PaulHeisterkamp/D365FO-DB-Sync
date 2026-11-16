@@ -13,11 +13,19 @@ namespace DBSyncTool.Helpers
     /// </summary>
     public static class StreamModeRules
     {
-        /// <summary>Stream when at least this many rows are expected ...</summary>
-        public const long MinRowsToStream = 1_000_000;
+        /// <summary>
+        /// Stream when at least this many rows are expected ... The route was introduced for
+        /// memory (1,000,000 rows / 500 MB), but its bigger gain is the index handling: the
+        /// in-memory route bulk-inserts into a table whose nonclustered indexes are all enabled,
+        /// which on a busy disk took 15-60 min per 500,000 rows (e.g. 62 min for a table with
+        /// 500,000 rows / ~400 MB), while STREAM disables the indexes and rebuilds them after the
+        /// load (3-8 min for the same row count). Below this size the per-index disable/rebuild
+        /// round trips are not worth it.
+        /// </summary>
+        public const long MinRowsToStream = 50_000;
 
         /// <summary>... or at least this many MB (BytesPerRow x expected rows).</summary>
-        public const decimal MinSizeMBToStream = 500m;
+        public const decimal MinSizeMBToStream = 100m;
 
         /// <summary>Progress line in the log every N streamed rows (SqlBulkCopy.NotifyAfter).</summary>
         public const int ProgressEveryRows = 1_000_000;
